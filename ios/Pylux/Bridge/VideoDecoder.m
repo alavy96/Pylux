@@ -242,7 +242,8 @@ static uint8_t h265NALType(const uint8_t *nal, size_t len) {
     os_log(g_vdec_log, "[createSession] VTDecompressionSessionCreate");
     NSDictionary *attrs = @{
         (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
-        (id)kCVPixelBufferIOSurfacePropertiesKey: @{}
+        (id)kCVPixelBufferIOSurfacePropertiesKey: @{},
+        (id)kCVPixelBufferMetalCompatibilityKey: @YES
     };
     VTDecompressionOutputCallbackRecord cb = { outputCallback, (__bridge void *)self };
     OSStatus err = VTDecompressionSessionCreate(kCFAllocatorDefault, self.formatDesc, NULL, (__bridge CFDictionaryRef)attrs, &cb, &_session);

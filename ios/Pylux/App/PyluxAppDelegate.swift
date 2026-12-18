@@ -20,6 +20,13 @@ enum AppOrientationLock {
         apply()
     }
 
+    static func updateForStream(allowPortraitForTabletop: Bool) {
+        maskForAppDelegate = allowPortraitForTabletop
+            ? [.portrait, .landscapeLeft, .landscapeRight]
+            : .landscape
+        apply()
+    }
+
     static func unlockAfterStream() {
         maskForAppDelegate = normalMask()
         apply()

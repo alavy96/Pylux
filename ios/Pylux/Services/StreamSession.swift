@@ -259,6 +259,9 @@ final class StreamSession: ObservableObject {
         os_log(.default, log: sessionLog, "[StreamSession] attachToView decoder=%{public}@ layer=%{public}@ view.bounds=%.0fx%.0f",
                videoDecoder != nil ? "set" : "nil", layer != nil ? "ok" : "nil", bounds.width, bounds.height)
         videoDecoder?.setDisplayLayer(layer)
+        videoDecoder?.frameCallback = { [weak view] pixelBuffer, _ in
+            view?.enqueuePixelBuffer(pixelBuffer)
+        }
         if let layer = layer {
             pipManager.configure(with: layer)
         }
@@ -582,6 +585,9 @@ final class StreamSession: ObservableObject {
                 let b = layer.bounds
                 os_log(.default, log: sessionLog, "[StreamSession] attaching stored view to new decoder layer.bounds=%.0fx%.0f", b.width, b.height)
                 decoder.setDisplayLayer(layer)
+                decoder.frameCallback = { [weak view] pixelBuffer, _ in
+                    view?.enqueuePixelBuffer(pixelBuffer)
+                }
             } else {
                 os_log(.default, log: sessionLog, "[StreamSession] no stored view to attach (pendingVideoView=%{public}@)", self.pendingVideoView != nil ? "set" : "nil")
             }
@@ -757,6 +763,9 @@ final class StreamSession: ObservableObject {
                 let b = layer.bounds
                 os_log(.default, log: sessionLog, "[StreamSession] PSN: attaching stored view layer.bounds=%.0fx%.0f", b.width, b.height)
                 decoder.setDisplayLayer(layer)
+                decoder.frameCallback = { [weak view] pixelBuffer, _ in
+                    view?.enqueuePixelBuffer(pixelBuffer)
+                }
             } else {
                 os_log(.default, log: sessionLog, "[StreamSession] PSN: no stored view (pending=%d)", self.pendingVideoView != nil ? 1 : 0)
             }

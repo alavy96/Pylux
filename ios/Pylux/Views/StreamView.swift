@@ -27,6 +27,7 @@ enum DisplayMode: String, CaseIterable {
     case fit = "Fit"
     case zoom = "Zoom"
     case stretch = "Stretch"
+    case spatialFill = "Spatial Fill"
 }
 
 struct StreamView: View {
@@ -53,6 +54,7 @@ struct StreamView: View {
     @State private var pipClosedByUser = false
     @State private var pipIsPossible = false
     @StateObject private var donationCoordinator = DonationPromptCoordinator.shared
+    @StateObject private var duoHinge = DuoHingeObserver.shared
 
     init(connectInfo: StreamConnectInfo) {
         self.connectInfo = connectInfo
@@ -95,22 +97,43 @@ struct StreamView: View {
         statsText = parts.joined(separator: "   •   ")
     }
 
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
+    private func isDuoTabletopPortrait(_ size: CGSize) -> Bool {
+        duoHinge.isFoldableIPhone
+            && duoHinge.hingeStatus == .partiallyOpen
+            && size.height > size.width
+    }
 
-            // Full-screen video bounds; fit/zoom/stretch come only from AVLayerVideoGravity (matches Android
-            // SurfaceView in a full-screen AspectRatioFrameLayout — a fixed 16:9 SwiftUI box made fit≈zoom for 16:9 streams).
-            StreamVideoView(
-                aspectRatio: CGFloat(connectInfo.videoWidth) / CGFloat(max(connectInfo.videoHeight, 1)),
-                displayMode: displayMode
-            ) { view in
-                videoHostView = view
-                session.attachToView(view)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea()
-            .clipped()
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black.ignoresSafeArea()
+
+                // Full-screen video bounds; fit/zoom/stretch come only from AVLayerVideoGravity (matches Android
+                // SurfaceView in a full-screen AspectRatioFrameLayout — a fixed 16:9 SwiftUI box made fit≈zoom for 16:9 streams).
+                // In iPhone Duo portrait tabletop mode, pin the stream to the top half without recreating the view.
+                let tabletop = isDuoTabletopPortrait(geo.size)
+                StreamVideoView(
+                    aspectRatio: CGFloat(connectInfo.videoWidth) / CGFloat(max(connectInfo.videoHeight, 1)),
+                    displayMode: displayMode
+                ) { view in
+                    videoHostView = view
+                    session.attachToView(view)
+                }
+                .frame(
+                    width: tabletop ? geo.size.width : nil,
+                    height: tabletop ? geo.size.height * 0.5 : nil
+                )
+                .frame(
+                    maxWidth: tabletop ? nil : .infinity,
+                    maxHeight: tabletop ? nil : .infinity
+                )
+                .clipped()
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: tabletop ? .top : .center
+                )
+                .ignoresSafeArea()
 
             // Always show at least PS when full/touchpad controls are off (no tap-to-show overlay anymore).
             StreamTouchControlsOverlayRepresentable(
@@ -201,13 +224,18 @@ struct StreamView: View {
                 .allowsHitTesting(true)
             }
         }
+        }
         // NavigationStack / fullScreenCover still propose safe-area-inset size to children; expand to physical edges
         // so zoom (resizeAspectFill) can use full width (Android SurfaceView is match_parent).
         .ignoresSafeArea()
         .statusBar(hidden: true)
         .onAppear {
-            // Match Android StreamActivity userLandscape (async so presentation from parent is committed).
-            DispatchQueue.main.async { AppOrientationLock.lockLandscapeForStream() }
+            duoHinge.attachToActiveWindows()
+            // Match Android StreamActivity userLandscape (async so presentation from parent is committed),
+            // allowing portrait when iPhone Duo is partially open for tabletop mode.
+            DispatchQueue.main.async {
+                AppOrientationLock.updateForStream(allowPortraitForTabletop: duoHinge.hingeStatus == .partiallyOpen)
+            }
             session.pipManager.pipClosedByUser = { [weak session] in
                 session?.pause()
                 pipClosedByUser = true
@@ -300,9 +328,12 @@ struct StreamView: View {
         } message: {
             Text(errorMessage)
         }
+        .onChange(of: duoHinge.hingeStatus) { status in
+            AppOrientationLock.updateForStream(allowPortraitForTabletop: status == .partiallyOpen)
+        }
         .onChange(of: showPinAlert) { show in
             if show {
-                AppOrientationLock.lockLandscapeForStream()
+                AppOrientationLock.updateForStream(allowPortraitForTabletop: duoHinge.hingeStatus == .partiallyOpen)
             }
         }
         .onChange(of: pipClosedByUser) { closed in
@@ -345,6 +376,7 @@ struct StreamView: View {
                 displayModeButton(.fit, icon: "rectangle.arrowtriangle.2.inward")
                 displayModeButton(.zoom, icon: "arrow.up.left.and.arrow.down.right")
                 displayModeButton(.stretch, icon: "arrow.left.and.right")
+                displayModeButton(.spatialFill, icon: "rectangle.expand.vertical")
             }
             .background(
                 RoundedRectangle(cornerRadius: 8)

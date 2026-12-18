@@ -59,6 +59,8 @@
 		A4000013 /* DonationPromptCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4000003 /* DonationPromptCoordinator.swift */; };
 		A4000014 /* DonationPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4000004 /* DonationPaywallView.swift */; };
 		A6000011 /* AppReviewHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6000001 /* AppReviewHelper.swift */; };
+		A7000011 /* DuoHingeObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7000001 /* DuoHingeObserver.swift */; };
+		A7000012 /* MetalStreamVideoRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7000002 /* MetalStreamVideoRenderer.swift */; };
 		A4000015 /* donation_prompt_phrases.json in Resources */ = {isa = PBXBuildFile; fileRef = A4000005 /* donation_prompt_phrases.json */; };
 		A5000011 /* agpl_license.txt in Resources */ = {isa = PBXBuildFile; fileRef = A5000001 /* agpl_license.txt */; };
 		A5000012 /* disclaimer.txt in Resources */ = {isa = PBXBuildFile; fileRef = A5000002 /* disclaimer.txt */; };
@@ -136,6 +138,8 @@
 		A5000002 /* disclaimer.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = disclaimer.txt; path = ../gui/res/license/disclaimer.txt; sourceTree = SOURCE_ROOT; };
 		A5000003 /* LicenseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseView.swift; sourceTree = "<group>"; };
 		A6000001 /* AppReviewHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewHelper.swift; sourceTree = "<group>"; };
+		A7000001 /* DuoHingeObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHingeObserver.swift; sourceTree = "<group>"; };
+		A7000002 /* MetalStreamVideoRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalStreamVideoRenderer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -246,6 +250,7 @@
 				A1000152 /* StreamRumbleFeedback.swift */,
 				A1000160 /* StreamTriggerFeedback.swift */,
 				A6000001 /* AppReviewHelper.swift */,
+				A7000001 /* DuoHingeObserver.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -273,6 +278,7 @@
 				A1000172 /* StreamTouchControlsTouchpadView.swift */,
 				A1000164 /* ControlSVGPathParser.swift */,
 				A1000019 /* StreamVideoView.swift */,
+				A7000002 /* MetalStreamVideoRenderer.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -413,6 +419,8 @@
 				A4000013 /* DonationPromptCoordinator.swift in Sources */,
 				A4000014 /* DonationPaywallView.swift in Sources */,
 				A6000011 /* AppReviewHelper.swift in Sources */,
+				A7000011 /* DuoHingeObserver.swift in Sources */,
+				A7000012 /* MetalStreamVideoRenderer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -531,6 +539,10 @@
 					CoreMedia,
 					"-framework",
 					CoreVideo,
+					"-framework",
+					Metal,
+					"-framework",
+					MetalKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.pylux.stream;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -605,6 +617,10 @@
 					CoreMedia,
 					"-framework",
 					CoreVideo,
+					"-framework",
+					Metal,
+					"-framework",
+					MetalKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.pylux.stream;
 				PRODUCT_NAME = "$(TARGET_NAME)";

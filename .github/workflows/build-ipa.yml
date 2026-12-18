@@ -1,0 +1,121 @@
+name: Build Unsigned Pylux IPA
+
+on:
+  push:
+    branches: [ "master" ]
+    paths:
+      - "ios/**"
+      - "lib/**"
+      - "CMakeLists.txt"
+      - ".github/workflows/build-ipa.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Unsigned Pylux IPA (Xcode 27)
+    runs-on: xcode-27
+    timeout-minutes: 90
+
+    steps:
+      - name: Select latest Xcode 27
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Extract version
+        id: extract_version
+        uses: ./.github/actions/extract-version
+
+      - name: Install build dependencies
+        run: |
+          retry() {
+            local attempts="$1"
+            shift
+            local n=1
+            until "$@"; do
+              if [ "$n" -ge "$attempts" ]; then
+                echo "::error::Command failed after $n attempts: $*"
+                return 1
+              fi
+              sleep $((n * 15))
+              n=$((n + 1))
+            done
+          }
+          retry 4 brew install cmake ninja protobuf@29 python-setuptools
+          pip3 install --user --break-system-packages 'protobuf>=5,<6'
+          echo "$(brew --prefix)/opt/protobuf@29/bin" >> "$GITHUB_PATH"
+
+      - name: Download iOS toolchain
+        working-directory: ios
+        run: |
+          if [ ! -f ios.toolchain.cmake ]; then
+            curl -sL -o ios.toolchain.cmake \
+              https://raw.githubusercontent.com/leetal/ios-cmake/master/ios.toolchain.cmake
+          fi
+
+      - name: Build chiaki-lib (device)
+        working-directory: ios
+        run: |
+          cmake -S . -B build-iphoneos -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=ios.toolchain.cmake \
+            -DPLATFORM=OS64 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DUSE_LIBIDN2=OFF \
+            -DCURL_USE_LIBPSL=OFF \
+            -DUSE_NGHTTP2=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build-iphoneos --config Release --target chiaki-lib
+
+      - name: Create combined static library
+        working-directory: ios
+        run: |
+          find build-iphoneos -name "*.a" -print0 | \
+            xargs -0 libtool -static -o build-iphoneos/libchiaki_complete.a
+
+      - name: Archive unsigned Release
+        working-directory: ios
+        run: |
+          xcodebuild -project Pylux.xcodeproj \
+            -scheme Pylux \
+            -sdk iphoneos \
+            -configuration Release \
+            archive \
+            -destination 'generic/platform=iOS' \
+            -archivePath build-derived/Pylux.xcarchive \
+            -derivedDataPath build-derived \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS="" \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="${{ steps.extract_version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.extract_version.outputs.semver_build_id }}"
+
+      - name: Package Pylux-unsigned.ipa
+        working-directory: ios
+        run: |
+          mkdir -p build-derived/IPA/Payload
+          cp -R build-derived/Pylux.xcarchive/Products/Applications/Pylux.app build-derived/IPA/Payload/
+          /usr/libexec/PlistBuddy -c "Print :DTSDKName" build-derived/IPA/Payload/Pylux.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :DTXcode" build-derived/IPA/Payload/Pylux.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build-derived/IPA/Payload/Pylux.app/Info.plist
+          (cd build-derived/IPA && zip -r ../../build-derived/Pylux-unsigned.ipa Payload)
+          ls -lh build-derived/Pylux-unsigned.ipa
+
+      - name: Upload Pylux-unsigned.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pylux-unsigned.ipa
+          path: ios/build-derived/Pylux-unsigned.ipa

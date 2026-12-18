@@ -72,6 +72,10 @@ jobs:
           cmake -S . -B build-iphoneos -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=ios.toolchain.cmake \
             -DPLATFORM=OS64 \
+            -DDEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DMBEDTLS_FATAL_WARNINGS=OFF \
+            -DCMAKE_C_FLAGS="-Wno-error=overriding-option" \
             -DCMAKE_BUILD_TYPE=Release \
             -DUSE_LIBIDN2=OFF \
             -DCURL_USE_LIBPSL=OFF \

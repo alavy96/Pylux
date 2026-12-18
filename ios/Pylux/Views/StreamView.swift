@@ -36,6 +36,9 @@ struct StreamView: View {
     @StateObject private var session: StreamSession
     @State private var showOverlay = true
     @State private var displayMode: DisplayMode = .fit
+    @State private var upscaleMode: UpscaleMode
+    @State private var upscaleTarget: UpscaleTarget
+    @State private var upscaleSharpness: Double
     @State private var onScreenControls: Bool
     @State private var touchpadOnly: Bool
     @State private var showStats: Bool
@@ -64,6 +67,9 @@ struct StreamView: View {
         _onScreenControls = State(initialValue: tpOnly ? false : fullOn)
         _touchpadOnly = State(initialValue: tpOnly)
         _showStats = State(initialValue: prefs.streamStatsOverlayEnabled)
+        _upscaleMode = State(initialValue: prefs.upscaleMode)
+        _upscaleTarget = State(initialValue: prefs.upscaleTarget)
+        _upscaleSharpness = State(initialValue: prefs.upscaleSharpness)
         _session = StateObject(wrappedValue: StreamSession(connectInfo: connectInfo, input: StreamInput()))
     }
 
@@ -72,6 +78,9 @@ struct StreamView: View {
         p.onScreenControlsEnabled = onScreenControls
         p.touchpadOnlyEnabled = touchpadOnly
         p.streamStatsOverlayEnabled = showStats
+        p.upscaleMode = upscaleMode
+        p.upscaleTarget = upscaleTarget
+        p.upscaleSharpness = upscaleSharpness
         p.save()
     }
 
@@ -114,7 +123,10 @@ struct StreamView: View {
                 let tabletop = isDuoTabletopPortrait(geo.size)
                 StreamVideoView(
                     aspectRatio: CGFloat(connectInfo.videoWidth) / CGFloat(max(connectInfo.videoHeight, 1)),
-                    displayMode: displayMode
+                    displayMode: displayMode,
+                    upscaleMode: upscaleMode,
+                    upscaleTarget: upscaleTarget,
+                    upscaleSharpness: upscaleSharpness
                 ) { view in
                     videoHostView = view
                     session.attachToView(view)
@@ -257,6 +269,8 @@ struct StreamView: View {
             if on { lastDroppedFrames = -1 } // first tick reads 0, not the lifetime total
             persistStreamOverlayPreferences()
         }
+        .onChange(of: upscaleMode) { _ in persistStreamOverlayPreferences() }
+        .onChange(of: upscaleTarget) { _ in persistStreamOverlayPreferences() }
         // Refresh the overlay once per second to match libchiaki's CONNECTIONQUALITY
         // cadence. The closure no-ops (no native read) unless the overlay is showing.
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
@@ -379,6 +393,47 @@ struct StreamView: View {
                 displayModeButton(.spatialFill, icon: "rectangle.expand.vertical")
             }
             .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.white.opacity(0.5), lineWidth: 1)
+            )
+
+            // Upscaler menu (FSR 1.0 / MetalFX Super Res / CAS + target)
+            Menu {
+                Section("Upscaler") {
+                    ForEach(UpscaleMode.allCases) { mode in
+                        Button {
+                            upscaleMode = mode
+                        } label: {
+                            if upscaleMode == mode {
+                                Label(mode.label, systemImage: "checkmark")
+                            } else {
+                                Text(mode.label)
+                            }
+                        }
+                    }
+                }
+                if upscaleMode == .fsr1 || upscaleMode == .superRes {
+                    Section("Target Resolution") {
+                        ForEach(UpscaleTarget.allCases) { target in
+                            Button {
+                                upscaleTarget = target
+                            } label: {
+                                if upscaleTarget == target {
+                                    Label(target.label, systemImage: "checkmark")
+                                } else {
+                                    Text(target.label)
+                                }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: upscaleMode == .off ? "sparkles" : "sparkles.tv")
+                    .font(.system(size: 14))
+                    .foregroundColor(upscaleMode == .off ? .white.opacity(0.8) : .accentColor)
+                    .frame(width: 44, height: 36)
+            }
+            .overlay(
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.white.opacity(0.5), lineWidth: 1)
             )

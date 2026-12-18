@@ -543,6 +543,8 @@
 					Metal,
 					"-framework",
 					MetalKit,
+					"-weak_framework",
+					MetalFX,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.pylux.stream;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -621,6 +623,8 @@
 					Metal,
 					"-framework",
 					MetalKit,
+					"-weak_framework",
+					MetalFX,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.pylux.stream;
 				PRODUCT_NAME = "$(TARGET_NAME)";

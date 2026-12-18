@@ -75,6 +75,9 @@ struct StreamPreferences: Codable {
     var fps: Int = 60
     var bitrate: Int = 0               // 0 = auto (matches Android null -> auto)
     var codec: Int = 1                 // 0=H264, 1=H265 (matches Android default H265)
+    var upscaleMode: UpscaleMode = .off
+    var upscaleTarget: UpscaleTarget = .native
+    var upscaleSharpness: Double = 0.45
 
     // General
     var swapCrossMoon: Bool = false
@@ -113,6 +116,7 @@ struct StreamPreferences: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case resolutionIndex, fps, bitrate, codec
+        case upscaleMode, upscaleTarget, upscaleSharpness
         case swapCrossMoon, rumbleEnabled, rumbleIntensity, motionSource, touchHapticsEnabled, logVerbose
         case motionEnabled // legacy bool, migrated into motionSource
         case adaptiveTriggersEnabled
@@ -128,6 +132,9 @@ struct StreamPreferences: Codable {
         fps: Int = 60,
         bitrate: Int = 0,
         codec: Int = 1,
+        upscaleMode: UpscaleMode = .off,
+        upscaleTarget: UpscaleTarget = .native,
+        upscaleSharpness: Double = 0.45,
         swapCrossMoon: Bool = false,
         rumbleEnabled: Bool = true,
         rumbleIntensity: Int = 100,
@@ -148,6 +155,9 @@ struct StreamPreferences: Codable {
         self.fps = fps
         self.bitrate = bitrate
         self.codec = codec
+        self.upscaleMode = upscaleMode
+        self.upscaleTarget = upscaleTarget
+        self.upscaleSharpness = Self.clampUpscaleSharpness(upscaleSharpness)
         self.swapCrossMoon = swapCrossMoon
         self.rumbleEnabled = rumbleEnabled
         self.rumbleIntensity = Self.clampRumbleIntensity(rumbleIntensity)
@@ -171,6 +181,11 @@ struct StreamPreferences: Codable {
         fps = try c.decodeIfPresent(Int.self, forKey: .fps) ?? 60
         bitrate = try c.decodeIfPresent(Int.self, forKey: .bitrate) ?? 0
         codec = try c.decodeIfPresent(Int.self, forKey: .codec) ?? 1
+        upscaleMode = try c.decodeIfPresent(UpscaleMode.self, forKey: .upscaleMode) ?? .off
+        upscaleTarget = try c.decodeIfPresent(UpscaleTarget.self, forKey: .upscaleTarget) ?? .native
+        upscaleSharpness = Self.clampUpscaleSharpness(
+            try c.decodeIfPresent(Double.self, forKey: .upscaleSharpness) ?? 0.45
+        )
         swapCrossMoon = try c.decodeIfPresent(Bool.self, forKey: .swapCrossMoon) ?? false
         rumbleEnabled = try c.decodeIfPresent(Bool.self, forKey: .rumbleEnabled) ?? true
         rumbleIntensity = Self.clampRumbleIntensity(
@@ -208,6 +223,9 @@ struct StreamPreferences: Codable {
         try c.encode(fps, forKey: .fps)
         try c.encode(bitrate, forKey: .bitrate)
         try c.encode(codec, forKey: .codec)
+        try c.encode(upscaleMode, forKey: .upscaleMode)
+        try c.encode(upscaleTarget, forKey: .upscaleTarget)
+        try c.encode(upscaleSharpness, forKey: .upscaleSharpness)
         try c.encode(swapCrossMoon, forKey: .swapCrossMoon)
         try c.encode(rumbleEnabled, forKey: .rumbleEnabled)
         try c.encode(rumbleIntensity, forKey: .rumbleIntensity)
@@ -224,6 +242,10 @@ struct StreamPreferences: Codable {
         try c.encode(cloudDatacenterPsnow, forKey: .cloudDatacenterPsnow)
         try c.encode(cloudBitratePsnow, forKey: .cloudBitratePsnow)
         try c.encode(cloudGameLanguage, forKey: .cloudGameLanguage)
+    }
+
+    static func clampUpscaleSharpness(_ value: Double) -> Double {
+        min(1.0, max(0.0, value))
     }
 
     static func clampRumbleIntensity(_ percent: Int) -> Int {
@@ -606,6 +628,37 @@ struct SettingsView: View {
                 Text("H.265 (PS5 only)").tag(1)
             }
             .onChange(of: prefs.codec) { _ in prefs.save() }
+
+            // On-device Metal upscaler
+            Picker("Upscaler", selection: $prefs.upscaleMode) {
+                ForEach(UpscaleMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .onChange(of: prefs.upscaleMode) { _ in prefs.save() }
+
+            if prefs.upscaleMode == .fsr1 || prefs.upscaleMode == .superRes {
+                Picker("Upscale Target", selection: $prefs.upscaleTarget) {
+                    ForEach(UpscaleTarget.allCases) { target in
+                        Text(target.label).tag(target)
+                    }
+                }
+                .onChange(of: prefs.upscaleTarget) { _ in prefs.save() }
+            }
+
+            if prefs.upscaleMode != .off {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("Sharpness")
+                        Spacer()
+                        Text("\(Int((prefs.upscaleSharpness * 100).rounded()))%")
+                            .foregroundColor(.secondary)
+                    }
+                    Slider(value: $prefs.upscaleSharpness, in: 0.0...1.0, step: 0.05) { editing in
+                        if !editing { prefs.save() }
+                    }
+                }
+            }
         } header: {
             Text("Remote Play Settings")
         }

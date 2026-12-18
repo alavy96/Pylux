@@ -14,12 +14,34 @@ private let videoViewLog = OSLog(subsystem: "com.pylux.stream", category: "Strea
 struct StreamVideoView: UIViewRepresentable {
     let aspectRatio: CGFloat
     var displayMode: DisplayMode = .fit
+    var upscaleMode: UpscaleMode = .off
+    var upscaleTarget: UpscaleTarget = .native
+    var upscaleSharpness: Double = 0.45
     var onViewCreated: ((StreamVideoUIView) -> Void)?
 
-    init(aspectRatio: CGFloat = 16.0 / 9.0, displayMode: DisplayMode = .fit, onViewCreated: ((StreamVideoUIView) -> Void)? = nil) {
+    init(
+        aspectRatio: CGFloat = 16.0 / 9.0,
+        displayMode: DisplayMode = .fit,
+        upscaleMode: UpscaleMode = .off,
+        upscaleTarget: UpscaleTarget = .native,
+        upscaleSharpness: Double = 0.45,
+        onViewCreated: ((StreamVideoUIView) -> Void)? = nil
+    ) {
         self.aspectRatio = aspectRatio
         self.displayMode = displayMode
+        self.upscaleMode = upscaleMode
+        self.upscaleTarget = upscaleTarget
+        self.upscaleSharpness = upscaleSharpness
         self.onViewCreated = onViewCreated
+    }
+
+    private var renderConfig: MetalRenderConfig {
+        MetalRenderConfig(
+            displayMode: displayMode,
+            upscaleMode: upscaleMode,
+            upscaleTarget: upscaleTarget,
+            sharpness: Float(upscaleSharpness)
+        )
     }
 
     func makeCoordinator() -> Coordinator {
@@ -30,7 +52,7 @@ struct StreamVideoView: UIViewRepresentable {
         let view = StreamVideoUIView()
         view.coordinator = context.coordinator
         view.setupDisplayLayer()
-        view.updateVideoGravity(displayMode)
+        view.updateRenderConfig(renderConfig)
         let b = view.bounds
         os_log(.default, log: videoViewLog, "[StreamVideoView] makeUIView created bounds=%.0fx%.0f (may be 0 before layout)", b.width, b.height)
         onViewCreated?(view)
@@ -39,7 +61,7 @@ struct StreamVideoView: UIViewRepresentable {
 
     func updateUIView(_ uiView: StreamVideoUIView, context: Context) {
         context.coordinator.aspectRatio = aspectRatio
-        uiView.updateVideoGravity(displayMode)
+        uiView.updateRenderConfig(renderConfig)
         let b = uiView.bounds
         if b.width > 0 && b.height > 0 && (context.coordinator.lastLoggedBounds?.width != b.width || context.coordinator.lastLoggedBounds?.height != b.height) {
             os_log(.default, log: videoViewLog, "[StreamVideoView] updateUIView bounds=%.0fx%.0f", b.width, b.height)
@@ -103,16 +125,17 @@ final class StreamVideoUIView: UIView {
 		os_log(.default, log: videoViewLog, "[StreamVideoUIView] setupDisplayLayer ok")
     }
 
-    func updateVideoGravity(_ mode: DisplayMode) {
-        let useMetal = (mode == .spatialFill)
+    func updateRenderConfig(_ config: MetalRenderConfig) {
+        let useMetal = (config.displayMode == .spatialFill) || (config.upscaleMode != .off)
         if useMetal {
             ensureMetalView()
         }
+        metalRenderer?.updateConfig(config)
         metalRenderer?.setActive(useMetal)
         metalView?.isHidden = !useMetal
 
         let gravity: AVLayerVideoGravity
-        switch mode {
+        switch config.displayMode {
         case .fit, .spatialFill: gravity = .resizeAspect
         case .zoom: gravity = .resizeAspectFill
         case .stretch: gravity = .resize
